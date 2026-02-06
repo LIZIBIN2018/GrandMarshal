@@ -1,0 +1,53 @@
+[package]
+name = "grand_marshal"
+version = "0.1.0"
+edition = "2021"
+description = "A generals.io AI bot with reinforcement learning support"
+authors = ["GrandMarshal Team"]
+
+[dependencies]
+# Async runtime
+tokio = { version = "1.35", features = ["full"] }
+
+# Socket.IO client for generals.io communication
+rust_socketio = { version = "0.6", features = ["async"] }
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# HTTP client for replay downloads
+reqwest = { version = "0.11", features = ["json", "stream"] }
+
+# Web framework for visualization
+axum = { version = "0.7", features = ["ws"] }
+tower = "0.4"
+tower-http = { version = "0.5", features = ["fs", "cors"] }
+
+# ONNX Runtime for ML inference (optional, requires ONNX runtime setup)
+# ort = "2.0.0-rc.11"
+ndarray = "0.15"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Utilities
+thiserror = "1.0"
+anyhow = "1.0"
+clap = { version = "4.4", features = ["derive"] }
+futures = "0.3"
+async-trait = "0.1"
+parking_lot = "0.12"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1.6", features = ["v4"] }
+flate2 = "1.0"  # For decompressing replay files
+rand = "0.8"    # For random strategy and action sampling
+bincode = "1.3" # For binary serialization
+
+[dev-dependencies]
+tokio-test = "0.4"
+
+[[bin]]
+name = "grand_marshal"
+path = "src/main.rs"

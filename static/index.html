@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GrandMarshal - generals.io Bot</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎖️ GrandMarshal</h1>
+            <div id="status" class="status">
+                <span class="status-dot disconnected"></span>
+                <span class="status-text">Disconnected</span>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <div class="game-panel">
+                <div class="panel-header">
+                    <h2>Game View</h2>
+                    <div class="game-info">
+                        <span id="turn-counter">Turn: -</span>
+                        <span id="replay-id">Replay: -</span>
+                    </div>
+                </div>
+                <div class="canvas-container">
+                    <canvas id="game-canvas" width="800" height="600"></canvas>
+                </div>
+                <div class="game-stats">
+                    <div class="player-stats" id="player-stats">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="side-panel">
+                <div class="panel-section">
+                    <h3>Bot Status</h3>
+                    <div id="bot-status">
+                        <p>State: <span id="bot-state">Idle</span></p>
+                        <p>Strategy: <span id="bot-strategy">-</span></p>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>Action Log</h3>
+                    <div id="action-log" class="log-container">
+                        <!-- Actions logged here -->
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>Replays</h3>
+                    <div class="replay-controls">
+                        <input type="text" id="replay-input" placeholder="Replay ID">
+                        <button id="load-replay-btn">Load</button>
+                    </div>
+                    <div id="replay-list" class="replay-list">
+                        <!-- Replay list populated here -->
+                    </div>
+                </div>
+
+                <div class="panel-section replay-player" id="replay-player" style="display: none;">
+                    <h3>Replay Player</h3>
+                    <div class="player-controls">
+                        <button id="play-pause-btn">▶ Play</button>
+                        <button id="step-back-btn">◀</button>
+                        <button id="step-forward-btn">▶</button>
+                        <span id="replay-turn">Turn: 0</span>
+                    </div>
+                    <input type="range" id="replay-slider" min="0" max="100" value="0">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/websocket.js"></script>
+    <script src="js/game_renderer.js"></script>
+    <script src="js/replay_player.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>

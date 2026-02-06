@@ -6,6 +6,7 @@ use std::io::{Read, Cursor};
 use flate2::read::GzDecoder;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use lz_str::decompress_from_uint8_array;
 
 use crate::game::{GameMap, GameState, Terrain, PlayerInfo};
 
@@ -60,6 +61,9 @@ pub struct RawReplay {
     /// Map type
     #[serde(rename = "mapType")]
     pub map_type: Option<String>,
+    /// Map title (for custom maps)
+    #[serde(rename = "mapTitle")]
+    pub map_title: Option<String>,
     /// Light fog mode
     pub lights: Option<Vec<bool>>,
 }
@@ -287,28 +291,133 @@ impl<'a> Iterator for ReplayStateIterator<'a> {
 
 /// Parse a .gior replay file
 pub fn parse_replay(data: &[u8]) -> Result<ParsedReplay, ParseError> {
-    // Try to decompress (gzip)
-    let json_data = decompress_gior(data)?;
+    // Try to decompress using LZString
+    let json_str = decompress_gior(data)?;
     
-    // Parse JSON
-    let raw: RawReplay = serde_json::from_slice(&json_data)?;
+    // The data is a JSON array, not an object
+    // Format: [version, id, mapWidth, mapHeight, usernames, stars, cities, cityArmies, generals, mountains, moves, afks, teams, mapTitle, swamps]
+    let arr: Vec<serde_json::Value> = serde_json::from_str(&json_str)?;
+    
+    // Deserialize from array to struct
+    let raw = deserialize_replay_array(&arr)?;
     
     // Convert to parsed replay
     convert_raw_replay(raw)
 }
 
+/// Deserialize replay from array format
+fn deserialize_replay_array(arr: &[serde_json::Value]) -> Result<RawReplay, ParseError> {
+    if arr.len() < 11 {
+        return Err(ParseError::InvalidFormat("Array too short".into()));
+    }
+    
+    let version = arr.get(0).and_then(|v| v.as_i64()).map(|v| v as i32);
+    let id = arr.get(1).and_then(|v| v.as_str()).unwrap_or("unknown").to_string();
+    let map_width = arr.get(2).and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+    let map_height = arr.get(3).and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+    
+    let usernames: Vec<Option<String>> = arr.get(4)
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().map(|v| v.as_str().map(|s| s.to_string())).collect())
+        .unwrap_or_default();
+    
+    let stars: Option<Vec<f32>> = arr.get(5)
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(|v| v.as_f64().map(|f| f as f32)).collect());
+    
+    let cities: Vec<usize> = arr.get(6)
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(|v| v.as_u64().map(|n| n as usize)).collect())
+        .unwrap_or_default();
+    
+    let city_armies: Option<Vec<i32>> = arr.get(7)
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(|v| v.as_i64().map(|n| n as i32)).collect());
+    
+    let generals: Vec<i32> = arr.get(8)
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(|v| v.as_i64().map(|n| n as i32)).collect())
+        .unwrap_or_default();
+    
+    let mountains: Vec<usize> = arr.get(9)
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(|v| v.as_u64().map(|n| n as usize)).collect())
+        .unwrap_or_default();
+    
+    // Moves are arrays: [index, start, end, is50, turn]
+    let moves: Vec<serde_json::Value> = arr.get(10)
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter().flat_map(|m| {
+                if let Some(move_arr) = m.as_array() {
+                    // Convert [index, start, end, is50, turn] to [turn, index, start, end, is50]
+                    let turn = move_arr.get(4).cloned().unwrap_or(serde_json::Value::Null);
+                    let index = move_arr.get(0).cloned().unwrap_or(serde_json::Value::Null);
+                    let start = move_arr.get(1).cloned().unwrap_or(serde_json::Value::Null);
+                    let end = move_arr.get(2).cloned().unwrap_or(serde_json::Value::Null);
+                    let is50 = move_arr.get(3).cloned().unwrap_or(serde_json::json!(false));
+                    vec![turn, index, start, end, is50]
+                } else {
+                    vec![]
+                }
+            }).collect()
+        })
+        .unwrap_or_default();
+    
+    let teams: Option<Vec<i8>> = arr.get(12)
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(|v| v.as_i64().map(|n| n as i8)).collect());
+    
+    let swamps: Option<Vec<usize>> = arr.get(14)
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(|v| v.as_u64().map(|n| n as usize)).collect());
+    
+    Ok(RawReplay {
+        version,
+        id,
+        map_width,
+        map_height,
+        usernames,
+        stars,
+        cities,
+        city_armies,
+        generals,
+        mountains,
+        moves,
+        afpieces: None,
+        swamps,
+        teams,
+        map_type: None,
+        map_title: arr.get(13).and_then(|v| v.as_str()).map(|s| s.to_string()),
+        lights: None,
+    })
+}
+
 /// Decompress .gior data
-fn decompress_gior(data: &[u8]) -> Result<Vec<u8>, ParseError> {
+fn decompress_gior(data: &[u8]) -> Result<String, ParseError> {
     // Check if data is gzip compressed (magic bytes 1f 8b)
     if data.len() >= 2 && data[0] == 0x1f && data[1] == 0x8b {
         let mut decoder = GzDecoder::new(Cursor::new(data));
         let mut decompressed = Vec::new();
         decoder.read_to_end(&mut decompressed)
             .map_err(|e| ParseError::DecompressError(e.to_string()))?;
-        Ok(decompressed)
+        String::from_utf8(decompressed)
+            .map_err(|e| ParseError::DecompressError(e.to_string()))
     } else {
-        // Not compressed, return as-is
-        Ok(data.to_vec())
+        // Try LZString decompression (generals.io uses LZString)
+        // decompress_from_uint8_array returns Option<Vec<u16>> (UTF-16)
+        match decompress_from_uint8_array(data) {
+            Some(decompressed) if !decompressed.is_empty() => {
+                // Convert UTF-16 to String
+                String::from_utf16(&decompressed)
+                    .map_err(|e| ParseError::DecompressError(e.to_string()))
+            }
+            _ => {
+                // Not compressed, try to parse as UTF-8 directly
+                String::from_utf8(data.to_vec())
+                    .map_err(|e| ParseError::DecompressError(e.to_string()))
+            }
+        }
     }
 }
 

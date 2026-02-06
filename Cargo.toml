@@ -42,6 +42,7 @@ parking_lot = "0.12"
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1.6", features = ["v4"] }
 flate2 = "1.0"  # For decompressing replay files
+lz-str = "0.2"  # For LZString decompression (generals.io replays)
 rand = "0.8"    # For random strategy and action sampling
 bincode = "1.3" # For binary serialization
 

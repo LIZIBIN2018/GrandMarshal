@@ -2,6 +2,10 @@
 
 一个用 Rust 编写的 [generals.io](https://generals.io) AI 对战 Bot，支持强化学习训练、自动匹配对战和实时可视化。
 
+## 状态
+
+开发中
+
 ## 功能特性
 
 - **自动对战** - 支持 1v1、FFA、2v2 全部游戏模式
@@ -393,3 +397,4 @@ MIT License
 ## 贡献
 
 欢迎提交 Issue 和 Pull Request！
+
